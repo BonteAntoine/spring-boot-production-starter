@@ -1,0 +1,75 @@
+# ══════════════════════════════════════════════════════════
+# Docker Compose — environnement de développement local
+#
+# Lance tout l'environnement en une commande :
+#   docker compose -f docker/docker-compose.yml up -d
+#
+# Ce que tu obtiens :
+#   - http://localhost:8080 → ton app Spring Boot
+#   - localhost:5432         → PostgreSQL
+#   - http://localhost:8081  → Adminer (interface SQL dans le navigateur)
+# ══════════════════════════════════════════════════════════
+
+services:
+
+  # ── APPLICATION SPRING BOOT ────────────────────────────
+  app:
+    build:
+      context: ..          # Racine du projet (où est le Dockerfile)
+      dockerfile: Dockerfile
+    container_name: starter-app
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://postgres:5432/starterdb
+      DB_USER: starter
+      DB_PASSWORD: starter
+      JWT_SECRET: local-dev-secret-change-in-prod
+    depends_on:
+      postgres:
+        condition: service_healthy   # Attend que PostgreSQL soit prêt
+    networks:
+      - starter-network
+    restart: unless-stopped
+
+  # ── POSTGRESQL ─────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine        # alpine = image légère
+    container_name: starter-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: starterdb
+      POSTGRES_USER: starter
+      POSTGRES_PASSWORD: starter
+    volumes:
+      - postgres_data:/var/lib/postgresql/data  # Données persistées entre redémarrages
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U starter -d starterdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - starter-network
+
+  # ── ADMINER — Interface SQL dans le navigateur ─────────
+  # Pratique pour inspecter la BDD sans installer DBeaver
+  # Accès : http://localhost:8081
+  # System: PostgreSQL | Server: postgres | User: starter | Password: starter
+  adminer:
+    image: adminer:latest
+    container_name: starter-adminer
+    ports:
+      - "8081:8080"
+    networks:
+      - starter-network
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:
+
+networks:
+  starter-network:
+    driver: bridge

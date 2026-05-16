@@ -1,0 +1,24 @@
+# ══════════════════════════════════════════════════════════
+# Profil DEV — valeurs pour ton poste local uniquement.
+# Ce fichier ne va jamais en prod.
+# ══════════════════════════════════════════════════════════
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/starterdb
+    username: starter
+    password: starter
+
+  jpa:
+    show-sql: true   # En dev, pratique de voir les requêtes dans la console
+
+app:
+  jwt:
+    secret: dev-secret-key-for-local-only-not-for-production-use
+    expiration-ms: 86400000  # 24h en dev pour ne pas se reconnecter tout le temps
+
+logging:
+  level:
+    com.starter: DEBUG          # Tes logs en DEBUG localement
+    org.springframework.security: DEBUG  # Pour débugger la sécurité
+    org.hibernate.SQL: DEBUG

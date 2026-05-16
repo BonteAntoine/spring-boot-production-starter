@@ -1,0 +1,81 @@
+# ══════════════════════════════════════════════════════════
+# Configuration Spring Boot — Production Starter
+#
+# Principe des profils :
+#   - "default" (ce fichier) = config commune à tous les envs
+#   - application-dev.yml   = surcharges pour ton poste local
+#   - application-prod.yml  = surcharges pour la prod
+#
+# En local tu lances avec : --spring.profiles.active=dev
+# En prod (K8s) tu injectes les variables d'env via ConfigMap/Secret
+# ══════════════════════════════════════════════════════════
+
+spring:
+  application:
+    name: spring-boot-production-starter
+
+  # ── BASE DE DONNÉES ──────────────────────────────────────
+  # Les valeurs ${...} sont lues depuis les variables d'environnement.
+  # En local elles viennent de application-dev.yml.
+  # En prod elles viennent des Secrets Kubernetes.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/starterdb}
+    username: ${DB_USER:starter}
+    password: ${DB_PASSWORD:starter}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      # Pool de connexions — max 10 en prod, suffisant pour la plupart des apps
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: 2
+      connection-timeout: 30000
+
+  jpa:
+    # Hibernate ne touche JAMAIS au schéma — c'est le rôle de Flyway
+    # "validate" = Hibernate vérifie que le schéma correspond aux entités
+    hibernate:
+      ddl-auto: validate
+    show-sql: false   # true en dev seulement — en prod ça pollue les logs
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
+  # ── FLYWAY ──────────────────────────────────────────────
+  # Flyway scanne src/main/resources/db/migration/
+  # et joue les scripts V1__, V2__ dans l'ordre.
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+# ── ACTUATOR ──────────────────────────────────────────────
+# /actuator/health → Kubernetes l'appelle pour savoir si le pod est OK
+# /actuator/info   → version de l'app, utile pour les dashboards
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+  info:
+    env:
+      enabled: true
+
+# ── JWT ───────────────────────────────────────────────────
+# La clé secrète DOIT venir d'une variable d'env en prod.
+# Ne JAMAIS committer une vraie clé ici.
+# En local, application-dev.yml fournit une valeur de test.
+app:
+  jwt:
+    secret: ${JWT_SECRET:change-me-in-prod-use-env-var-minimum-32-chars}
+    expiration-ms: ${JWT_EXPIRATION_MS:3600000}      # 1 heure
+    refresh-expiration-ms: ${JWT_REFRESH_MS:86400000} # 24 heures
+
+# ── INFO ENDPOINT ─────────────────────────────────────────
+info:
+  app:
+    name: ${spring.application.name}
+    version: '@project.version@'
+    java-version: '@java.version@'

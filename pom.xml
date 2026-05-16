@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- ══════════════════════════════════════════════
+       Parent Spring Boot — gère les versions de toutes
+       les dépendances automatiquement. Tu n'as jamais
+       à te battre avec les compatibilités de versions.
+  ══════════════════════════════════════════════════ -->
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>3.3.0</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.starter</groupId>
+  <artifactId>spring-boot-production-starter</artifactId>
+  <version>1.0.0</version>
+  <name>Spring Boot Production Starter</name>
+  <description>Production-ready Spring Boot starter — JWT, PostgreSQL, Flyway, Docker, K8s, CI/CD</description>
+
+  <properties>
+    <!-- Java 21 — LTS, Virtual Threads dispo, ce que les projets sérieux utilisent en 2024 -->
+    <java.version>21</java.version>
+    <!-- Version de la lib JWT — on la fixe ici pour changer en un seul endroit -->
+    <jjwt.version>0.12.5</jjwt.version>
+  </properties>
+
+  <dependencies>
+
+    <!-- ── SPRING BOOT CORE ─────────────────────────────
+         Spring MVC + Tomcat embarqué + auto-configuration.
+         C'est lui qui fait tourner ton serveur HTTP.
+    ──────────────────────────────────────────────────── -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+
+    <!-- ── SPRING SECURITY ───────────────────────────────
+         Gestion de l'authentification et des autorisations.
+         On va l'utiliser avec JWT (stateless — pas de session).
+    ──────────────────────────────────────────────────── -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+
+    <!-- ── SPRING DATA JPA ──────────────────────────────
+         Couche ORM — tu écris des interfaces, Spring génère
+         les requêtes SQL. Hibernate en dessous.
+    ──────────────────────────────────────────────────── -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+
+    <!-- ── VALIDATION ───────────────────────────────────
+         @Valid, @NotBlank, @Email sur tes DTOs.
+         Évite d'écrire des if/else de validation à la main.
+    ──────────────────────────────────────────────────── -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+
+    <!-- ── ACTUATOR ─────────────────────────────────────
+         Endpoints /actuator/health, /actuator/info etc.
+         Utilisé par Kubernetes pour les readiness/liveness probes.
+         INDISPENSABLE en prod — Kiabi l'utilise partout.
+    ──────────────────────────────────────────────────── -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+
+    <!-- ── POSTGRESQL ───────────────────────────────────
+         Driver JDBC pour PostgreSQL. En prod on utilise
+         PostgreSQL, pas H2. C'est ce qui manque dans 90%
+         des tutos qui restent sur H2 en mémoire.
+    ──────────────────────────────────────────────────── -->
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+
+    <!-- ── FLYWAY ───────────────────────────────────────
+         Gestion des migrations de base de données.
+         Tu crées des fichiers SQL versionnés (V1__, V2__...)
+         et Flyway les joue dans l'ordre à chaque démarrage.
+         Essentiel pour travailler en équipe et déployer proprement.
+    ──────────────────────────────────────────────────── -->
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-database-postgresql</artifactId>
+    </dependency>
+
+    <!-- ── JWT (JSON Web Token) ─────────────────────────
+         3 dépendances JJWT pour créer, signer et valider
+         les tokens d'authentification stateless.
+    ──────────────────────────────────────────────────── -->
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-api</artifactId>
+      <version>${jjwt.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-impl</artifactId>
+      <version>${jjwt.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-jackson</artifactId>
+      <version>${jjwt.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+
+    <!-- ── LOMBOK ───────────────────────────────────────
+         Génère les getters/setters/constructeurs à la compilation.
+         Tu écris @Data sur une classe et c'est tout.
+         Standard dans tous les projets Spring sérieux.
+    ──────────────────────────────────────────────────── -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <optional>true</optional>
+    </dependency>
+
+    <!-- ── TESTS ────────────────────────────────────────
+         JUnit 5 + Mockito + Spring Test.
+         H2 en mémoire uniquement pour les tests (pas en prod).
+    ──────────────────────────────────────────────────── -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>test</scope>
+    </dependency>
+
+  </dependencies>
+
+  <build>
+    <plugins>
+
+      <!-- ── SPRING BOOT MAVEN PLUGIN ─────────────────
+           Crée le "fat JAR" — un seul fichier .jar qui
+           contient tout (Tomcat, dépendances, ton code).
+           Tu lances avec : java -jar app.jar
+           C'est ce qu'on met dans le Docker.
+      ─────────────────────────────────────────────── -->
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <excludes>
+            <exclude>
+              <groupId>org.projectlombok</groupId>
+              <artifactId>lombok</artifactId>
+            </exclude>
+          </excludes>
+        </configuration>
+      </plugin>
+
+      <!-- ── JACOCO ───────────────────────────────────
+           Mesure la couverture de code des tests.
+           Sonar lit le rapport Jacoco pour afficher le %.
+           Seuil minimum configuré à 70% ici.
+      ─────────────────────────────────────────────── -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>0.8.11</version>
+        <executions>
+          <execution>
+            <goals><goal>prepare-agent</goal></goals>
+          </execution>
+          <execution>
+            <id>report</id>
+            <phase>test</phase>
+            <goals><goal>report</goal></goals>
+          </execution>
+          <execution>
+            <id>check</id>
+            <phase>verify</phase>
+            <goals><goal>check</goal></goals>
+            <configuration>
+              <rules>
+                <rule>
+                  <element>BUNDLE</element>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.70</minimum>
+                    </limit>
+                  </limits>
+                </rule>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+    </plugins>
+  </build>
+
+</project>

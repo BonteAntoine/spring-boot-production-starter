@@ -1,0 +1,149 @@
+# ══════════════════════════════════════════════════════════
+# Pipeline GitLab CI/CD — Spring Boot Production Starter
+#
+# Stages dans l'ordre :
+#   build → test → sonar → docker → deploy
+#
+# Chaque stage ne démarre que si le précédent a réussi.
+# En cas d'échec → notification + le déploiement est bloqué.
+# ══════════════════════════════════════════════════════════
+
+stages:
+  - build
+  - test
+  - sonar
+  - docker
+  - deploy
+
+# ── Variables globales ────────────────────────────────────
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  MAVEN_CLI_OPTS: "--batch-mode --no-transfer-progress"
+  IMAGE_NAME: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
+  IMAGE_LATEST: $CI_REGISTRY_IMAGE:latest
+
+# ── Cache Maven ───────────────────────────────────────────
+# Sans cache : Maven re-télécharge toutes les dépendances à chaque pipeline
+# Avec cache : seulement ce qui a changé. Build 3x plus rapide.
+.maven-cache: &maven-cache
+  cache:
+    key: "$CI_PROJECT_ID-maven"
+    paths:
+      - .m2/repository
+    policy: pull-push
+
+# ══════════════════════════════════════════════════════════
+# STAGE 1 — BUILD
+# ══════════════════════════════════════════════════════════
+build:
+  stage: build
+  image: maven:3.9-eclipse-temurin-21-alpine
+  <<: *maven-cache
+  script:
+    - mvn $MAVEN_CLI_OPTS compile
+  artifacts:
+    paths:
+      - target/
+    expire_in: 1 hour
+
+# ══════════════════════════════════════════════════════════
+# STAGE 2 — TESTS
+# ══════════════════════════════════════════════════════════
+test:
+  stage: test
+  image: maven:3.9-eclipse-temurin-21-alpine
+  <<: *maven-cache
+  services:
+    # PostgreSQL de test — lancé en service Docker pendant les tests
+    - name: postgres:16-alpine
+      alias: postgres
+  variables:
+    POSTGRES_DB: testdb
+    POSTGRES_USER: test
+    POSTGRES_PASSWORD: test
+    DB_URL: jdbc:postgresql://postgres:5432/testdb
+    DB_USER: test
+    DB_PASSWORD: test
+    JWT_SECRET: test-secret-for-ci-pipeline-only
+  script:
+    - mvn $MAVEN_CLI_OPTS verify
+  artifacts:
+    when: always
+    reports:
+      junit: target/surefire-reports/TEST-*.xml   # GitLab affiche les tests dans l'UI
+    paths:
+      - target/site/jacoco/                        # Rapport de couverture pour Sonar
+    expire_in: 1 day
+
+# ══════════════════════════════════════════════════════════
+# STAGE 3 — SONAR (analyse qualité du code)
+# Tourne uniquement sur main/master pour ne pas bloquer les feature branches
+# ══════════════════════════════════════════════════════════
+sonar:
+  stage: sonar
+  image: maven:3.9-eclipse-temurin-21-alpine
+  <<: *maven-cache
+  only:
+    - main
+    - master
+  script:
+    - mvn $MAVEN_CLI_OPTS sonar:sonar
+      -Dsonar.host.url=$SONAR_HOST_URL
+      -Dsonar.login=$SONAR_TOKEN
+      -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+  allow_failure: true  # Sonar ne bloque pas le pipeline si le serveur est indisponible
+
+# ══════════════════════════════════════════════════════════
+# STAGE 4 — BUILD IMAGE DOCKER + PUSH REGISTRY
+# ══════════════════════════════════════════════════════════
+docker-build:
+  stage: docker
+  image: docker:24
+  services:
+    - docker:24-dind
+  only:
+    - main
+    - master
+  before_script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+  script:
+    # Build avec deux tags : SHA court (traçabilité) + latest (pour K8s)
+    - docker build -t $IMAGE_NAME -t $IMAGE_LATEST .
+    - docker push $IMAGE_NAME
+    - docker push $IMAGE_LATEST
+    - echo "Image pushed $IMAGE_NAME"
+
+# ══════════════════════════════════════════════════════════
+# STAGE 5 — DEPLOY
+# Déclenché manuellement sur main pour éviter les déploiements accidentels
+# ══════════════════════════════════════════════════════════
+deploy-staging:
+  stage: deploy
+  image: bitnami/kubectl:latest
+  only:
+    - main
+    - master
+  when: manual   # Tu cliques le bouton "Deploy" dans GitLab UI
+  environment:
+    name: staging
+    url: https://staging.yourapp.com
+  script:
+    # Met à jour l'image dans le déploiement K8s
+    - kubectl set image deployment/starter-app app=$IMAGE_NAME -n staging
+    - kubectl rollout status deployment/starter-app -n staging --timeout=120s
+    - echo "Deployed to staging - $IMAGE_NAME"
+
+deploy-prod:
+  stage: deploy
+  image: bitnami/kubectl:latest
+  only:
+    - main
+    - master
+  when: manual
+  environment:
+    name: production
+    url: https://yourapp.com
+  script:
+    - kubectl set image deployment/starter-app app=$IMAGE_NAME -n production
+    - kubectl rollout status deployment/starter-app -n production --timeout=180s
+    - echo "Deployed to production - $IMAGE_NAME"

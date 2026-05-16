@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: starter-config
+  namespace: production
+data:
+  # Variables non-sensibles — visibles dans ArgoCD et les logs K8s
+  DB_URL: "jdbc:postgresql://postgres-service:5432/starterdb"
+  JWT_EXPIRATION_MS: "3600000"

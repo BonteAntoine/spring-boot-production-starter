@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: starter-service
+  namespace: production
+spec:
+  selector:
+    app: starter-app       # Redirige vers les pods avec ce label
+  ports:
+    - port: 80
+      targetPort: 8080     # Port de l'app dans le pod
+  type: ClusterIP          # Accessible uniquement dans le cluster (via Ingress)

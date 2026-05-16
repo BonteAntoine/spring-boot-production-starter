@@ -1,0 +1,24 @@
+# Maven
+target/
+.m2/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Logs
+*.log
+logs/
+
+# Env — NE JAMAIS COMMITTER
+.env
+.env.local
+**/application-prod.yml
+
+# Secrets K8s avec vraies valeurs — utilise secrets.yml comme template uniquement
+# k8s/secrets.yml  ← décommenter si tu y mets de vraies valeurs
+
+# OS
+.DS_Store
+Thumbs.db

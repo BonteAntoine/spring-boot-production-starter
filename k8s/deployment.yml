@@ -1,0 +1,98 @@
+# ══════════════════════════════════════════════════════════
+# Deployment Kubernetes — Spring Boot App
+#
+# Un Deployment K8s gère :
+#   - Combien de réplicas (pods) tourner
+#   - Quelle image Docker utiliser
+#   - Comment redémarrer en cas de crash
+#   - Les health checks (readiness/liveness probes)
+# ══════════════════════════════════════════════════════════
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: starter-app
+  namespace: production         # Remplace par ton namespace
+  labels:
+    app: starter-app
+    version: "1.0.0"
+spec:
+  replicas: 2                   # 2 pods = haute dispo + zero-downtime deploy
+  selector:
+    matchLabels:
+      app: starter-app
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1               # K8s lance 1 pod supplémentaire pendant le déploiement
+      maxUnavailable: 0         # Jamais de downtime — 0 pod indisponible pendant le déploiement
+  template:
+    metadata:
+      labels:
+        app: starter-app
+    spec:
+      containers:
+        - name: app
+          image: registry.gitlab.com/ton-user/spring-boot-production-starter:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+
+          # Variables d'environnement depuis ConfigMap et Secret
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "prod"
+            - name: DB_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: starter-config
+                  key: DB_URL
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: starter-secrets
+                  key: DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: starter-secrets
+                  key: DB_PASSWORD
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: starter-secrets
+                  key: JWT_SECRET
+
+          # ── Readiness Probe ───────────────────────────────
+          # K8s envoie du trafic au pod SEULEMENT si cette probe répond 200.
+          # Pendant le démarrage (Flyway migrations...) le pod n'est pas "ready".
+          # → Pas de requêtes ratées au démarrage.
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+
+          # ── Liveness Probe ────────────────────────────────
+          # K8s redémarre le pod si cette probe échoue 3 fois.
+          # Détecte les deadlocks, memory leaks etc.
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 3
+
+          # ── Ressources ────────────────────────────────────
+          # requests = garanti pour ce pod
+          # limits   = maximum autorisé (OOMKilled si dépassé)
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
