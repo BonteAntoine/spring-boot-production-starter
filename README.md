@@ -31,15 +31,25 @@
 
 ## Démarrage en 3 commandes
 
+### Option A — Tu as téléchargé le ZIP (Gumroad)
+
 ```bash
-# 1. Clone
-git clone https://github.com/ton-user/spring-boot-production-starter.git
+# 1. Dézippe l'archive et entre dans le dossier
 cd spring-boot-production-starter
 
 # 2. Lance l'environnement complet (app + PostgreSQL + Adminer)
 docker compose -f docker/docker-compose.yml up -d
 
 # 3. Teste l'API
+curl http://localhost:8080/actuator/health
+```
+
+### Option B — Clone depuis GitHub
+
+```bash
+git clone https://github.com/BonteAntoine/spring-boot-production-starter.git
+cd spring-boot-production-starter
+docker compose -f docker/docker-compose.yml up -d
 curl http://localhost:8080/actuator/health
 ```
 
